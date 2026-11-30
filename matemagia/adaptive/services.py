@@ -13,6 +13,7 @@ from learning.models import Topic
 from progress.models import SolutionAttempt, UserProgress
 from tests.checker import AnswerChecker
 from tests.models import Task
+from .choice_validation import ensure_single_correct_option
 from .gigachat import GigaChatClient
 
 logger = logging.getLogger(__name__)
@@ -190,6 +191,12 @@ class AdaptiveService:
                             "Неверный или неоднозначный ответ GigaChat"
                         )
 
+
+            # Независимо проверяем, что подходит ровно один вариант
+            # (формулировки «выберите все», «все верны», численно равные
+            # варианты, свойства чисел, значение выражения и т.д.).
+            if kind == "choice":
+                ensure_single_correct_option(condition, payload["options"], answer)
 
             # Проверяем правильность упорядочивания выражений.
             if kind == "ordering":
