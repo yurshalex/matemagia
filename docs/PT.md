@@ -392,25 +392,25 @@
 - **Цель теста:** Проверка того, что повторная практика по теме не удаляет историю попыток.
 - **Тип теста:** Позитивный.
 - **Начальное состояние:** Пользователь авторизован. По теме 1 в `progress_solutionattempt` уже есть 3 попытки пользователя, `UserProgress`: `tasks_solved=3`, `tasks_correct=2`. GigaChat недоступен.
-- **Цепочка вызовов:** `topic_detail_view` → `task_list_view` → `get_next_task` → `get_fallback_task` → отправка верного ответа через `check_answer_view` → `ProgressService.record_attempt`.
-- **Входные данные:** `GET /tasks/?topic=1&type=input`, `POST /tasks/<id>/check/` с верным ответом.
-- **Ожидаемый результат:** HTTP `302` на выдаче, `200` на проверке; в `progress_solutionattempt` стало 4 записи (прежние 3 не изменены), в `progress_userprogress`: `tasks_solved=4`, `tasks_correct=3`.
+- **Цепочка вызовов:** `task_list_view` инициализирует серию и отображает тренажёр; `task_next_view` выдаёт задание через JSON API; затем `check_answer_view` проверяет ответ и вызывает `ProgressService.record_attempt`.
+- **Входные данные:** `GET /tasks/?topic=1&type=input`, `GET /tasks/next/`, `POST /tasks/<id>/check/` с верным ответом.
+- **Ожидаемый результат:** HTTP `200` при открытии тренажёра и получении задания; `200` при проверке. В `progress_solutionattempt` стало 4 записи (прежние 3 не изменены), в `progress_userprogress`: `tasks_solved=4`, `tasks_correct=3`.
 
 #### Тест И1.5.1 (`task_list_view`, генерация задания через GigaChat)
 - **Цель теста:** Проверка цепочки подбора задания с успешной генерацией через GigaChat.
 - **Тип теста:** Позитивный.
 - **Начальное состояние:** Пользователь авторизован. `GigaChatClient.request_generation` заменён заглушкой, возвращающей корректное задание типа `choice`.
-- **Цепочка вызовов:** `TaskViews.task_list_view` → `TaskService.get_next_task` → `AdaptiveService.pick_next_task` → `generate_task` → `validate_generated_task` → сохранение в `tasks_task` через ORM → редирект на `/tasks/<id>/`.
-- **Входные данные:** `GET /tasks/?topic=1&type=choice`.
-- **Ожидаемый результат:** HTTP `302` (`Location: /tasks/<id>/`), код сервиса `0`; в `tasks_task` появилась новая запись с `is_ai_generated=TRUE`.
+- **Цепочка вызовов:** `task_list_view` инициализирует серию; `task_next_view` вызывает `TaskService.get_next_task` → `AdaptiveService.pick_next_task` → `generate_task` → `validate_generated_task` → сохраняет задание в `tasks_task` и возвращает его в JSON.
+- **Входные данные:** `GET /tasks/?topic=1&type=choice`, затем `GET /tasks/next/`.
+- **Ожидаемый результат:** HTTP `200` при открытии тренажёра и HTTP `200` при выдаче задания; код сервиса `0`; в `tasks_task` появилась новая запись с `is_ai_generated=TRUE`.
 
 #### Тест И1.5.2 (`task_list_view`, GigaChat недоступен — резервная выдача)
 - **Цель теста:** Проверка резервной выдачи подготовленного задания при недоступности GigaChat.
 - **Тип теста:** Негативный.
 - **Начальное состояние:** Пользователь авторизован. `GigaChatClient.request_generation` возвращает `ServiceResult(code=5001)`. В `tasks_task` есть подготовленное задание темы 1 типа `choice` (`is_ai_generated=FALSE`).
-- **Цепочка вызовов:** `task_list_view` → `get_next_task` → `pick_next_task` → `generate_task` (код `5001`) → `get_fallback_task` → редирект на `/tasks/<id>/`.
-- **Входные данные:** `GET /tasks/?topic=1&type=choice`.
-- **Ожидаемый результат:** HTTP `302` (код `5001` пользователю не показывается), код сервиса `0`; новые записи в БД не созданы, выдано задание с `is_ai_generated=FALSE`.
+- **Цепочка вызовов:** `task_list_view` инициализирует серию; `task_next_view` вызывает `get_next_task` → `pick_next_task` → `generate_task` (код `5001`) → `get_fallback_task` и возвращает подготовленное задание в JSON.
+- **Входные данные:** `GET /tasks/?topic=1&type=choice`, затем `GET /tasks/next/`.
+- **Ожидаемый результат:** HTTP `200` при открытии тренажёра и выдаче резервного задания (код `5001` пользователю не показывается), код сервиса `0`; новые записи в БД не созданы, выдано задание с `is_ai_generated=FALSE`.
 
 #### Тест И1.5.3 (`task_detail_view`, условие без ответа)
 - **Цель теста:** Проверка того, что эталонный ответ не передаётся клиенту до проверки.
@@ -426,7 +426,7 @@
 - **Начальное состояние:** Пользователь авторизован, `current_xp=0`, истории нет; задание `id=10` (`choice`, сложность 1, `correct_answer="3/4"`).
 - **Цепочка вызовов:** `check_answer_view` → `TaskService.check_answer` → `validate_answer_format` → `AnswerChecker.check` (`True`) → в транзакции `ProgressService.record_attempt` и `RewardService.award_xp` → JSON-ответ.
 - **Входные данные:** `POST /tasks/10/check/`, `answer: 3/4`, `Headers: X-CSRFToken, X-Requested-With`.
-- **Ожидаемый результат:** HTTP `200`, JSON: `is_correct=true`, `xp_earned=10`, `rank_changed=false`; в БД создана попытка, обновлены `UserProgress` и `users_user.current_xp = 10`, выдано достижение `first_task`.
+- **Ожидаемый результат:** HTTP `200`, JSON: `is_correct=true`, `xp_earned=10`, `rank_changed=false`; в БД создана попытка, обновлён `UserProgress`, выдано достижение `first_task`. Итоговый `users_user.current_xp = 20`: 10 XP за задание и 10 XP бонуса за первое достижение (значение `xp_reward` в `achievements.json`).
 
 #### Тест И1.6.2 (`check_answer_view`, неверный ответ)
 - **Цель теста:** Проверка цепочки при неверном ответе: попытка сохраняется, опыт не начисляется.
@@ -472,9 +472,9 @@
 - **Цель теста:** Проверка получения сводных показателей по всем темам и по выбранной теме.
 - **Тип теста:** Позитивный.
 - **Начальное состояние:** `UserProgress`: тема 1 — 8 из 10 верных, тема 2 — 2 из 5.
-- **Цепочка вызовов:** `ProgressViews.progress_view` → `ProgressService.get_user_stats` и `get_topic_progress` → рендер `progress/progress.html`.
+- **Цепочка вызовов:** `ProgressViews.progress_view` читает необязательный `topic` из query string, вызывает `ProgressService.get_topic_progress(user, topic_id=...)` и рендерит `progress/progress.html`.
 - **Входные данные:** `GET /progress/` и `GET /progress/?topic=1`.
-- **Ожидаемый результат:** HTTP `200`; без параметра: решено 15, верных 10, неверных 5, процент ≈ 66,7%; с `topic=1`: решено 10, верных 8, процент 80%.
+- **Ожидаемый результат:** HTTP `200`; без параметра: решено 15, верных 10, неверных 5, процент ≈ 66,7%; с `topic=1`: решено 10, верных 8, процент 80% и отображается только тема 1.
 
 ### 3.2. Таблица трассируемости интеграционных тестов
 
@@ -555,7 +555,7 @@
   * **Тип теста:** Позитивный.
   * **Входные данные:**
     * `answer`: `"0,5"`
-  * **Ожидаемый результат:** `ServiceResult(code=0, data=True)`: запятая заменена на точку, значения `0.5` и `1/2` равны.
+  * **Ожидаемый результат:** `True`: запятая заменена на точку, значения `0.5` и `1/2` равны. Метод возвращает `bool`, не `ServiceResult`.
 
 * **Тест М1.2.1.2 (Метод: `AnswerChecker.check`)**
   * **Описание:** Неверное сопоставление пар (две пары переставлены).
@@ -563,7 +563,7 @@
   * **Тип теста:** Негативный.
   * **Входные данные:**
     * `answer`: `{"1/2": "0,25", "1/4": "0,5"}`
-  * **Ожидаемый результат:** `ServiceResult(code=0, data=False)`.
+  * **Ожидаемый результат:** `False` (метод возвращает bool, не `ServiceResult`).
 
 * **Тест М1.2.2.1 (Метод: `AnswerChecker.build_explanation`)**
   * **Описание:** Объяснение для неверного ответа.
@@ -572,7 +572,7 @@
   * **Входные данные:**
     * `task`
     * `is_correct`: `False`
-  * **Ожидаемый результат:** `ServiceResult(code=0)`: текст содержит указание на ошибку, верный вариант и объяснение.
+  * **Ожидаемый результат:** строка `task.explanation` (либо стандартная подсказка, если объяснение пустое). Метод не добавляет отдельное указание на ошибку и не включает правильный ответ.
 
 * **Тест М1.2.2.2 (Метод: `AnswerChecker.build_explanation`)**
   * **Описание:** Объяснение для верного ответа.
@@ -581,7 +581,7 @@
   * **Входные данные:**
     * `task`
     * `is_correct`: `True`
-  * **Ожидаемый результат:** `ServiceResult(code=0)`: текст содержит объяснение; указания на ошибку нет.
+  * **Ожидаемый результат:** пустая строка: для верного ответа метод не возвращает объяснение.
 
 #### Модуль 1.3. `TaskService` (проверка формата ответа)
 
