@@ -120,7 +120,7 @@
       <div class="widget-head">
         <div>
           <h2>Успеваемость по темам</h2>
-          <p>Процент верных ответов по каждой теме</p>
+          <p>Нажми на название темы для просмотра её статистики</p>
         </div>
 
         <a class="link-gold" href="{% url 'progress' %}">
@@ -137,7 +137,10 @@
                       gap: 12px;
                       margin-bottom: 8px;">
 
-            <strong>{{ row.topic.title }}</strong>
+            <a class="link-gold"
+               href="{% url 'topic_progress' row.topic.id %}">
+              <strong>{{ row.topic.title }} →</strong>
+            </a>
 
             <strong>
               {{ row.percent_correct|floatformat:0 }}%
