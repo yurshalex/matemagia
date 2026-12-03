@@ -1,8 +1,33 @@
 {% extends "base.html" %}
-{% block title %}Статистика{% endblock %}
+
+{% block title %}
+  {% if selected_topic %}
+    Статистика — {{ selected_topic.title }}
+  {% else %}
+    Статистика
+  {% endif %}
+{% endblock %}
+
 {% block content %}
 
 {% include "includes/stats_tabs.html" with title="Статистика" tab="progress" %}
+
+{% if selected_topic %}
+
+  <section class="card card-pad" style="margin-bottom: 20px;">
+
+    <a class="link-gold" href="{% url 'progress' %}">
+      ← Вернуться к общей статистике
+    </a>
+
+    <h1>{{ selected_topic.title }}</h1>
+
+    <p>Индивидуальная статистика по теме</p>
+
+  </section>
+
+{% endif %}
+
 
 <section class="stats-grid" aria-label="Сводные показатели">
 
@@ -29,12 +54,15 @@
 
   <article class="card stat-card" data-reveal>
     <small>Процент верных</small>
-    <strong data-count="{{ stats.percent_correct|default:0|floatformat:0 }}" data-suffix="%">
+    <strong
+      data-count="{{ stats.percent_correct|default:0|floatformat:0 }}"
+      data-suffix="%">
       {{ stats.percent_correct|default:0|floatformat:0 }}%
     </strong>
   </article>
 
 </section>
+
 
 <div class="progress-grid">
 
@@ -43,18 +71,30 @@
     <div class="widget-head">
       <div>
         <h2>Точность ответов</h2>
-        <p>Доля верных среди всех попыток</p>
+
+        {% if selected_topic %}
+          <p>Доля верных ответов по выбранной теме</p>
+        {% else %}
+          <p>Доля верных среди всех попыток</p>
+        {% endif %}
+
       </div>
     </div>
 
-    <div class="score-ring{% if stats.percent_correct < 60 %} is-fail{% endif %}"
-         style="--p: {{ stats.percent_correct|default:0|floatformat:0 }}"
-         role="img"
-         aria-label="{{ stats.percent_correct|default:0|floatformat:0 }}% верных">
+    <div
+      class="score-ring{% if stats.percent_correct < 60 %} is-fail{% endif %}"
+      style="--p: {{ stats.percent_correct|default:0|floatformat:'0u' }}"
+      role="img"
+      aria-label="{{ stats.percent_correct|default:0|floatformat:0 }}% верных">
 
       <div>
-        <strong>{{ stats.percent_correct|default:0|floatformat:0 }}%</strong>
-        <small>{{ stats.correct|default:0 }} из {{ stats.total|default:0 }}</small>
+        <strong>
+          {{ stats.percent_correct|default:0|floatformat:0 }}%
+        </strong>
+
+        <small>
+          {{ stats.correct|default:0 }} из {{ stats.total|default:0 }}
+        </small>
       </div>
 
     </div>
@@ -67,22 +107,50 @@
 
   </article>
 
+
   <article class="card card-pad" data-reveal>
 
     <div class="widget-head">
       <div>
-        <h2>Прогресс по темам</h2>
-        <p>Процент верных ответов по каждой теме</p>
+
+        {% if selected_topic %}
+          <h2>Прогресс по теме</h2>
+          <p>{{ selected_topic.title }}</p>
+        {% else %}
+          <h2>Прогресс по темам</h2>
+          <p>Нажми на название темы для просмотра статистики</p>
+        {% endif %}
+
       </div>
     </div>
+
 
     {% for row in topic_progress %}
 
       <div style="margin-bottom: 20px;">
 
-        <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px;">
-          <strong>{{ row.topic.title }}</strong>
-          <strong>{{ row.percent_correct|floatformat:0 }}%</strong>
+        <div style="display: flex;
+                    justify-content: space-between;
+                    gap: 12px;
+                    margin-bottom: 8px;">
+
+          {% if selected_topic %}
+
+            <strong>{{ row.topic.title }}</strong>
+
+          {% else %}
+
+            <a class="link-gold"
+               href="{% url 'topic_progress' row.topic.id %}">
+              <strong>{{ row.topic.title }} →</strong>
+            </a>
+
+          {% endif %}
+
+          <strong>
+            {{ row.percent_correct|floatformat:0 }}%
+          </strong>
+
         </div>
 
         <div class="progress-bar"
@@ -91,7 +159,9 @@
              aria-valuenow="{{ row.percent_correct|floatformat:'0u' }}"
              aria-valuemin="0"
              aria-valuemax="100">
+
           <span style="width: {{ row.percent_correct|floatformat:'0u' }}%"></span>
+
         </div>
 
         <small>
