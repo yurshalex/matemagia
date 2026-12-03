@@ -330,10 +330,9 @@ class ProgressIntegrationTests(PlanIntegrationBase):
             stats = response.context["stats"]
             self.assertEqual((stats["total"], stats["correct"], stats["wrong"]), (15, 10, 5))
             self.assertAlmostEqual(stats["percent_correct"], 66.7, places=1)
-        response = self.client.get(f"/progress/?topic={topic1.pk}")
+        response = self.client.get(f"/progress/topic/{topic1.pk}/")
         with self.subTest("topic=1: решено 10, верных 8, 80 %"):
             self.assertEqual(response.status_code, 200)
-            rows = response.context["topic_progress"]
-            self.assertEqual([row["topic"].pk for row in rows], [topic1.pk])
-            self.assertEqual(
-                (rows[0]["tasks_solved"], rows[0]["tasks_correct"], rows[0]["percent_correct"]), (10, 8, 80))
+            stats = response.context["stats"]
+            self.assertEqual((stats["total"], stats["correct"], stats["percent_correct"]), (10, 8, 80))
+            self.assertEqual([row["topic"].pk for row in response.context["topic_progress"]], [topic1.pk])
