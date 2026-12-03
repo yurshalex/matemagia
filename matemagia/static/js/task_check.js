@@ -69,7 +69,23 @@
       return pre + '<span class="frac"><span>' + a + "</span><span>" + b + "</span></span>";
     });
   }
-  function fmt(s) { return fracs(esc(s)); }
+ function fmt(s) {
+    var plain = String(s)
+        .replace(/\r\n?/g, "\n")
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/\\(?:dfrac|tfrac|frac)\s*\{\s*([+-]?\d+)\s*\}\s*\{\s*(\d+)\s*\}/g, "$1/$2")
+        .replace(/\\(?:cdot|times)\b/g, " × ")
+        .replace(/\\div\b/g, " ÷ ")
+        .replace(/\\(?:leq|le)\b/g, " ≤ ")
+        .replace(/\\(?:geq|ge)\b/g, " ≥ ")
+        .replace(/\\neq\b/g, " ≠ ")
+        .replace(/\\\(([^]*?)\\\)/g, "$1")
+        .replace(/\\\[([^]*?)\\\]/g, "$1")
+        .replace(/\$\$([^$]+)\$\$/g, "$1")
+        .replace(/\$([^$\n]+)\$/g, "$1");
+
+    return fracs(esc(plain)).replace(/\n/g, "<br>");
+}
 
   // ---------- Звёзды серии ----------
   function buildStars(n) {
