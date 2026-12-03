@@ -62,7 +62,6 @@ class AnswerChecker:
     @classmethod
     def check(cls, task, answer):
         return cls.normalize(task, answer) == cls.normalize(task, task.correct_answer)
-
     @staticmethod
     def build_explanation(task, is_correct):
-        return '' if is_correct else (task.explanation or 'Попробуйте решить задание ещё раз.')
+        return task.explanation or 'Объяснение решения отсутствует.'
