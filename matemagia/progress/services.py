@@ -65,14 +65,39 @@ class ProgressService:
              "percent_correct": _percent(correct, total)}
         )
 
-    def get_topic_progress(self, user, topic_id=None) -> ServiceResult:
-        """Список {topic (объект Topic), tasks_solved, tasks_correct, percent_correct}."""
-        if topic_id is not None and not Topic.objects.filter(pk=topic_id).exists():
-            return ServiceResult.fail(ResultCode.NOT_FOUND, {"topic": "Тема не найдена"})
-        qs = UserProgress.objects.filter(user=user).select_related("topic")
-        if topic_id is not None:
-            qs = qs.filter(topic_id=topic_id)
-        return ServiceResult.success([self._row(p) for p in qs.order_by("topic__order", "topic_id")])
+def get_topic_progress(self, user, topic_id=None) -> ServiceResult:
+    topics = Topic.objects.all().order_by("order", "id")
+
+    if topic_id is not None:
+        topics = topics.filter(pk=topic_id)
+
+        if not topics.exists():
+            return ServiceResult.fail(
+                ResultCode.NOT_FOUND,
+                {"topic": "Тема не найдена"}
+            )
+
+    progress_by_topic = {
+        p.topic_id: p
+        for p in UserProgress.objects.filter(user=user)
+    }
+
+    result = []
+
+    for topic in topics:
+        progress = progress_by_topic.get(topic.id)
+
+        if progress:
+            result.append(self._row(progress))
+        else:
+            result.append({
+                "topic": topic,
+                "tasks_solved": 0,
+                "tasks_correct": 0,
+                "percent_correct": 0.0,
+            })
+
+    return ServiceResult.success(result)
 
     def get_weak_topics(self, user) -> ServiceResult:
         """Меньше 60 % верных при 3 попытках и больше; по возрастанию процента."""
