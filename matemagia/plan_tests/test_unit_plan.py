@@ -81,7 +81,7 @@ class AnswerCheckerTests(TestCase):
     def test_M1_2_2_2_explanation_for_correct_answer(self):
         task = make_task(self.topic, "choice", answer="3/4", explanation="Числитель 3, знаменатель 4.")
         result = AnswerChecker.build_explanation(task, True)
-        self.assertEqual(result, "")
+        self.assertEqual(result, "Числитель 3, знаменатель 4.")
 
 
 class TaskServiceTests(TestCase):
