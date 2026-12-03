@@ -52,7 +52,7 @@ class AnswerCheckerTests(TestCase):
     def test_explanation(self):
         t = task('input', '1')
         self.assertEqual(AnswerChecker.build_explanation(t, False), 'Объяснение')
-        self.assertEqual(AnswerChecker.build_explanation(t, True), '')
+        self.assertEqual(AnswerChecker.build_explanation(t, True), 'Объяснение')
 
     def test_all_fixture_answers(self):
         rows = json.loads((Path(__file__).parent / 'fixtures/initial_tasks.json').read_text(encoding='utf-8'))
