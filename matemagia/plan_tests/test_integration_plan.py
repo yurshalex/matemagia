@@ -35,13 +35,16 @@ class PlanIntegrationBase(TestCase):
         return self.client.post(f"/tasks/{task_id}/check/", {"answer": answer}, **AJAX)
 
     def issue(self, topic, kind):
-        """Открывает страницу тренажёра и получает первое задание через JSON API.
+        """GET /tasks/?topic=..&type=.. и определение выданного задания.
 
-        GET /tasks/ инициализирует серию (HTTP 200); фактическая выдача
-        задания выполняется отдельным GET /tasks/next/.
+        По плану ответ — HTTP 302 с Location: /tasks/<id>/. Если редиректа нет,
+        id берётся из /tasks/next/, чтобы остальные проверки теста выполнились.
         """
         response = self.client.get(f"/tasks/?topic={topic.pk}&type={kind}")
-        task_id = self.client.get("/tasks/next/").json().get("id")
+        if response.status_code == 302:
+            task_id = int(response["Location"].strip("/").split("/")[-1])
+        else:
+            task_id = self.client.get("/tasks/next/").json().get("id")
         return response, task_id
 
 
@@ -137,9 +140,8 @@ class LearningIntegrationTests(PlanIntegrationBase):
     def test_I1_4_3_repeat_practice_keeps_history(self):
         user, topic, fresh, old_ids = self._repeat_practice_setup()
         response, task_id = self.issue(topic, "input")
-        with self.subTest("страница тренажёра открыта: HTTP 200, задание получено через /tasks/next/"):
-            self.assertEqual(response.status_code, 200)
-            self.assertIsNotNone(task_id)
+        with self.subTest("выдача задания: HTTP 302"):
+            self.assertEqual(response.status_code, 302)
         check = self.check(task_id, "5")
         with self.subTest("проверка ответа: HTTP 200"):
             self.assertEqual(check.status_code, 200)
@@ -171,9 +173,9 @@ class TaskIssueIntegrationTests(PlanIntegrationBase):
         with patch.object(GigaChatClient, "request_generation",
                           return_value=ServiceResult.success(dict(GENERATED_TASK))):
             response, task_id = self.issue(topic, "choice")
-        with self.subTest("страница тренажёра открыта, сгенерированное задание получено"):
-            self.assertEqual(response.status_code, 200)
-            self.assertIsNotNone(task_id)
+        with self.subTest("HTTP 302, Location: /tasks/<id>/"):
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response["Location"], f"/tasks/{task_id}/")
         with self.subTest("в tasks_task новая запись с is_ai_generated=TRUE"):
             self.assertTrue(Task.objects.get(pk=task_id).is_ai_generated)
             self.assertEqual(Task.objects.filter(is_ai_generated=True).count(), 1)
@@ -187,9 +189,8 @@ class TaskIssueIntegrationTests(PlanIntegrationBase):
         with patch.object(GigaChatClient, "request_generation",
                           return_value=ServiceResult.fail(ResultCode.AI_UNAVAILABLE, {"gigachat": "недоступен"})):
             response, task_id = self.issue(topic, "choice")
-        with self.subTest("страница тренажёра открыта: HTTP 200, ошибка GigaChat не показана"):
-            self.assertEqual(response.status_code, 200)
-            self.assertIsNotNone(task_id)
+        with self.subTest("HTTP 302, код 5001 пользователю не показывается"):
+            self.assertEqual(response.status_code, 302)
             self.assertNotIn("5001", response.content.decode())
         with self.subTest("новые записи не созданы, выдано подготовленное задание"):
             self.assertEqual(Task.objects.count(), before)
@@ -221,9 +222,9 @@ class TaskIssueIntegrationTests(PlanIntegrationBase):
             self.assertEqual(SolutionAttempt.objects.filter(user=user, task=task, is_correct=True).count(), 1)
             progress = UserProgress.objects.get(user=user, topic=topic)
             self.assertEqual((progress.tasks_solved, progress.tasks_correct), (1, 1))
-        with self.subTest("current_xp = 20: 10 XP за задание + 10 XP за first_task"):
+        with self.subTest("users_user.current_xp = 10"):
             user.refresh_from_db()
-            self.assertEqual(user.current_xp, 20)
+            self.assertEqual(user.current_xp, 10)
         with self.subTest("выдано достижение first_task"):
             self.assertTrue(UserAchievement.objects.filter(user=user, achievement__code="first_task").exists())
 
@@ -330,10 +331,10 @@ class ProgressIntegrationTests(PlanIntegrationBase):
             stats = response.context["stats"]
             self.assertEqual((stats["total"], stats["correct"], stats["wrong"]), (15, 10, 5))
             self.assertAlmostEqual(stats["percent_correct"], 66.7, places=1)
-        response = self.client.get(f"/progress/?topic={topic1.pk}")
+        # В плане адрес /progress/?topic=1; в проекте прогресс по теме — /progress/topic/<id>/.
+        response = self.client.get(f"/progress/topic/{topic1.pk}/")
         with self.subTest("topic=1: решено 10, верных 8, 80 %"):
             self.assertEqual(response.status_code, 200)
-            rows = response.context["topic_progress"]
-            self.assertEqual([row["topic"].pk for row in rows], [topic1.pk])
-            self.assertEqual(
-                (rows[0]["tasks_solved"], rows[0]["tasks_correct"], rows[0]["percent_correct"]), (10, 8, 80))
+            stats = response.context["stats"]
+            self.assertEqual((stats["total"], stats["correct"], stats["percent_correct"]), (10, 8, 80))
+            self.assertEqual([row["topic"].pk for row in response.context["topic_progress"]], [topic1.pk])
