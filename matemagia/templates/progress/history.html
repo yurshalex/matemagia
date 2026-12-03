@@ -6,7 +6,7 @@
   {% if history.attempts %}
   <div class="table-scroll">
     <table class="history-table">
-      <thead><tr><th>Когда</th><th>Тема</th><th>Задание</th><th>Формат</th><th>Результат</th><th class="num">Опыт</th><th><span class="sr-only">Разбор</span></th></tr></thead>
+      <thead><tr><th>Когда</th><th>Тема</th><th>Задание</th><th>Формат</th><th>Ответ пользователя</th><th>Результат</th><th class="num">Опыт</th><th><span class="sr-only">Разбор</span></th></tr></thead>
       <tbody>
         {% for a in history.attempts %}
         <tr>
@@ -14,6 +14,7 @@
           <td>{{ a.task.topic.title }}</td>
           <td>{{ a.task.condition|truncatechars:60 }}</td>
           <td>{{ a.task.get_task_type_display }}</td>
+          <td>{{ a.user_answer }}</td>
           <td>{% if a.is_correct %}<span class="score score-badge-success">Верно</span>{% else %}<span class="score score-badge-bad">Ошибка</span>{% endif %}</td>
           <td class="num">{% if a.xp_earned %}+{{ a.xp_earned }}{% else %}—{% endif %}</td>
           <td><a class="link-gold" href="{% url 'task_detail' a.task_id %}">Решить ещё</a></td>
