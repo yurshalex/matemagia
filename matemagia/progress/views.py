@@ -54,3 +54,30 @@ def error_analysis_view(request):
         "error_tasks": _data(progress_service.get_error_tasks(user), []),
     }
     return render(request, "progress/weak_topics.html", context)
+@login_required
+@require_GET
+def topic_progress_view(request, topic_id):
+    result = progress_service.get_topic_progress(
+        request.user,
+        topic_id=topic_id
+    )
+
+    if not result.ok or not result.data:
+        raise Http404("Тема не найдена")
+
+    row = result.data[0]
+
+    context = {
+        "selected_topic": row["topic"],
+
+        "stats": {
+            "total": row["tasks_solved"],
+            "correct": row["tasks_correct"],
+            "wrong": row["tasks_solved"] - row["tasks_correct"],
+            "percent_correct": row["percent_correct"],
+        },
+
+        "topic_progress": result.data,
+    }
+
+    return render(request, "progress/progress.html", context)
